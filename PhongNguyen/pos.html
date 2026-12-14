@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trạm Bán hàng tại quầy (POS) - PCForge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="assets/images/logo.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/cart.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="css/auth.css">
+  <style>
+    :root {
+      --table-border: #cbd5e1;
+      --table-th-bg: #f8fafc;
+      --table-stripe: #f8fafc;
+      --table-hover: #eff6ff;
+    }
+    [data-theme="dark"] {
+      --table-border: #334155;
+      --table-th-bg: #1e293b;
+      --table-stripe: #172033;
+      --table-hover: #1e3a8a35;
+    }
+    .pos-layout {
+      display: grid;
+      grid-template-columns: 1fr 440px;
+      gap: 24px;
+      margin-top: 20px;
+      align-items: start;
+    }
+    .pos-catalog-panel {
+      background: var(--surface);
+      border: 1.5px solid var(--table-border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+    .pos-search-bar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .pos-search-bar input {
+      flex: 1;
+      height: 44px;
+      padding: 0 16px;
+      border: 1.5px solid var(--table-border);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    .pos-categories-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+    }
+    .pos-cat-pill {
+      white-space: nowrap;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1.5px solid var(--table-border);
+      background: var(--bg);
+      color: var(--text-muted);
+      transition: all 0.2s;
+    }
+    .pos-cat-pill.active, .pos-cat-pill:hover {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .pos-product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 14px;
+      max-height: 600px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .pos-item-card {
+      border: 1.5px solid var(--table-border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .pos-item-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+    }
+    .pos-item-thumb {
+      height: 90px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 8px;
+    }
+    .pos-item-thumb img {
+      max-height: 80px;
+      max-width: 100%;
+      object-fit: contain;
+    }
+    .pos-item-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.35;
+      margin-bottom: 4px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .pos-item-price {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+    .pos-item-stock {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .pos-register-panel {
+      background: var(--surface);
+      border: 1.5px solid var(--table-border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 90px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+    }
+
+    /* Bảng hóa đơn tại quầy có ô kẻ rõ ràng */
+    .pos-bill-table-wrapper {
+      max-height: 300px;
+      overflow-y: auto;
+      margin: 14px 0;
+      border: 1.5px solid var(--table-border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+    .pos-bill-table {
+      width: 100%;
+      border-collapse: collapse;
+      border-spacing: 0;
+      font-size: 12px;
+      text-align: left;
+    }
+    .pos-bill-table th {
+      background: var(--table-th-bg);
+      color: var(--text);
+      font-weight: 700;
+      padding: 9px 8px;
+      border: 1px solid var(--table-border);
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    .pos-bill-table td {
+      padding: 8px;
+      border: 1px solid var(--table-border);
+      color: var(--text);
+      vertical-align: middle;
+      background: var(--surface);
+    }
+    .pos-bill-table tbody tr:nth-child(even) td {
+      background: var(--table-stripe);
+    }
+    .pos-bill-table tbody tr:hover td {
+      background: var(--table-hover);
+    }
+
+    /* Bảng lịch sử đơn hàng POS */
+    .admin-table-container {
+      background: var(--surface);
+      border: 1.5px solid var(--table-border);
+      border-radius: var(--radius-lg);
+      overflow-x: auto;
+      padding: 18px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      border-spacing: 0;
+      font-size: 13px;
+      text-align: left;
+      border: 1.5px solid var(--table-border);
+      background: var(--surface);
+    }
+    .admin-table th {
+      background: var(--table-th-bg);
+      color: var(--text);
+      font-weight: 700;
+      padding: 12px 14px;
+      border: 1px solid var(--table-border);
+      white-space: nowrap;
+    }
+    .admin-table td {
+      padding: 11px 14px;
+      border: 1px solid var(--table-border);
+      color: var(--text);
+      vertical-align: middle;
+      background: var(--surface);
+    }
+    .admin-table tbody tr:nth-child(even) td {
+      background: var(--table-stripe);
+    }
+    .admin-table tbody tr:hover td {
+      background: var(--table-hover);
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+    .badge-paid { background: #10b98120; color: #10b981; border-color: #10b98140; }
+    .badge-unpaid { background: #f59e0b20; color: #f59e0b; border-color: #f59e0b40; }
+    .badge-completed { background: #10b98120; color: #10b981; border-color: #10b98140; }
+
+    .pos-change-box {
+      background: var(--primary-light, #eff6ff);
+      border: 1.5px dashed var(--primary);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      margin-top: 12px;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Access Guard Card */
+    .pos-guard-card {
+      max-width: 520px;
+      margin: 60px auto;
+      padding: 32px 28px;
+      text-align: center;
+      background: var(--surface);
+      border: 1.5px solid var(--table-border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    }
+
+    @media (max-width: 992px) {
+      .pos-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printReceiptContainer, #printReceiptContainer * {
+        visibility: visible;
+      }
+      #printReceiptContainer {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast-container"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="13.4 0.4 12.9 9.1 18.7 9.1 8.2 23.6 10.8 12.9 5.3 12.9"/></svg></span>
+        <span><strong>PCForge POS</strong><small>Hệ thống bán hàng tại quầy</small></span>
+      </a>
+      <div style="display:flex;align-items:center;gap:12px">
+        <span id="posDailySummary" style="font-size:13px;background:var(--primary-light,#eff6ff);color:var(--primary);padding:4px 12px;border-radius:20px;font-weight:600">
+          Doanh thu hôm nay: 0 ₫
+        </span>
+      </div>
+      <div class="header-actions">
+        <button class="theme-toggle-btn" id="themeToggleBtn" aria-label="Đổi theme"><span class="theme-icon">🌙</span></button>
+        <a class="icon-btn account-btn" href="auth.html" title="Tài khoản"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-main" style="padding-top:20px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <span class="section-kicker">POINT OF SALE</span>
+        <h1 style="margin:0;font-size:24px">Quầy Thu Ngân & Xuất Hóa Đơn</h1>
+      </div>
+      <div style="display:flex;gap:10px">
+        <a href="index.html" class="btn btn-outline" style="font-size:13px">← Xem Website Online</a>
+        <a href="admin.html" id="linkToAdmin" class="btn btn-secondary" style="font-size:13px">Bảng Quản trị</a>
+      </div>
+    </div>
+
+    <!-- Layout 2 Cột POS -->
+    <div class="pos-layout">
+      <!-- Cột Trái: Danh Mục Linh Kiện Chọn Nhanh -->
+      <section class="pos-catalog-panel">
+        <div class="pos-search-bar">
+          <input type="text" id="posSearchInput" placeholder="Tìm kiếm tên linh kiện, mã sản phẩm hoặc quét mã vạch...">
+        </div>
+        <div class="pos-categories-strip" id="posCatStrip">
+          <div class="pos-cat-pill active" data-cat="all">Tất cả</div>
+          <div class="pos-cat-pill" data-cat="CPU">CPU</div>
+          <div class="pos-cat-pill" data-cat="GPU">GPU / VGA</div>
+          <div class="pos-cat-pill" data-cat="Mainboard">Mainboard</div>
+          <div class="pos-cat-pill" data-cat="RAM">RAM</div>
+          <div class="pos-cat-pill" data-cat="SSD">SSD</div>
+          <div class="pos-cat-pill" data-cat="HDD">HDD</div>
+          <div class="pos-cat-pill" data-cat="PSU">Nguồn PSU</div>
+          <div class="pos-cat-pill" data-cat="Case">Vỏ Case</div>
+          <div class="pos-cat-pill" data-cat="Cooler">Tản nhiệt</div>
+          <div class="pos-cat-pill" data-cat="Monitor">Màn hình</div>
+          <div class="pos-cat-pill" data-cat="Gear">Bàn phím / Chuột</div>
+        </div>
+        <div class="pos-product-grid" id="posProductGrid">
+          <!-- Render danh sách linh kiện qua js/pos.js -->
+        </div>
+      </section>
+
+      <!-- Cột Phải: Hóa Đơn Bán Hàng & Tính Tiền -->
+      <aside class="pos-register-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2 style="font-size:17px;margin:0">Đơn hàng tại quầy</h2>
+          <button id="btnClearPosBill" class="btn btn-outline" style="padding:3px 8px;font-size:12px">Xóa trắng</button>
+        </div>
+
+        <!-- Khách hàng -->
+        <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+          <input type="text" id="posCustomerName" class="auth-input" placeholder="Tên khách hàng (Mặc định: Khách vãng lai)" style="height:36px;font-size:13px">
+          <input type="text" id="posCustomerPhone" class="auth-input" placeholder="Số điện thoại khách hàng" style="height:36px;font-size:13px">
+        </div>
+
+        <!-- Danh sách mặt hàng trong bill (Dạng bảng có ô kẻ lưới rõ ràng) -->
+        <div class="pos-bill-table-wrapper">
+          <table class="pos-bill-table">
+            <thead>
+              <tr>
+                <th>Linh kiện</th>
+                <th style="width:85px;text-align:center">SL</th>
+                <th style="text-align:right">Đơn giá</th>
+                <th style="text-align:right">Tổng</th>
+                <th style="width:32px;text-align:center">✕</th>
+              </tr>
+            </thead>
+            <tbody id="posBillItems">
+              <tr>
+                <td colspan="5" style="text-align:center;color:var(--text-muted);padding:30px 10px">
+                  Chưa có linh kiện nào trong hóa đơn.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Tóm tắt số tiền -->
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:13.5px">
+          <div style="display:flex;justify-content:space-between">
+            <span>Tổng tiền hàng:</span>
+            <strong id="posSubtotal">0 ₫</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span>Hình thức thanh toán:</span>
+            <select id="posPaymentMethod" style="height:34px;padding:0 8px;border-radius:6px;border:1.5px solid var(--table-border);background:var(--bg);color:var(--text);font-weight:600">
+              <option value="CASH">💵 Tiền mặt (CASH)</option>
+              <option value="VIETQR">📱 Chuyển khoản VietQR</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Nhập tiền khách đưa khi chọn Tiền mặt -->
+        <div id="posCashContainer" style="margin-top:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <label style="font-size:13px;font-weight:600">Khách đưa:</label>
+            <input type="number" id="posAmountTendered" placeholder="Số tiền nhận..." style="width:160px;height:36px;padding:0 10px;text-align:right;font-weight:700;border:1.5px solid var(--table-border);border-radius:6px;background:var(--bg);color:var(--text)">
+          </div>
+          <div class="pos-change-box" id="posChangeBox" style="display:none">
+            <span>Tiền thừa thối lại:</span>
+            <strong id="posChangeText" style="font-size:16px;color:#10b981">0 ₫</strong>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;border-top:1.5px solid var(--table-border);padding-top:14px">
+          <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:800;color:var(--primary);margin-bottom:12px">
+            <span>Tổng thanh toán:</span>
+            <span id="posTotal">0 ₫</span>
+          </div>
+          <button id="btnCompletePosOrder" class="btn btn-primary" style="width:100%;height:46px;font-size:15px;font-weight:700">
+            ✓ Hoàn tất đơn & In hóa đơn
+          </button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bảng Lịch sử Hóa đơn Đã Bán tại quầy -->
+    <section class="pos-history-section" style="margin-top:32px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <div>
+          <span class="section-kicker">NHẬT KÝ BÁN HÀNG</span>
+          <h2 style="font-size:18px;margin:0">📋 Lịch sử giao dịch tại quầy (POS Orders)</h2>
+        </div>
+        <button id="btnRefreshPosHistory" class="btn btn-outline" style="font-size:12.5px;padding:6px 14px">🔄 Làm mới danh sách</button>
+      </div>
+      <div class="admin-table-container">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Mã đơn POS</th>
+              <th>Thời gian</th>
+              <th>Khách hàng</th>
+              <th>Số điện thoại</th>
+              <th>Hình thức</th>
+              <th>Tổng tiền</th>
+              <th>Thanh toán</th>
+              <th>Trạng thái đơn</th>
+              <th>Hóa đơn PDF</th>
+            </tr>
+          </thead>
+          <tbody id="posHistoryTableBody">
+            <tr><td colspan="9" style="text-align:center">Đang tải lịch sử giao dịch...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Container phục vụ in hóa đơn Thermal / A4 trực tiếp -->
+  <div id="printReceiptContainer" style="display:none"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/pos.js"></script>
+</body>
+</html>
+

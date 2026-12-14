@@ -1,0 +1,270 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String        @id @default(uuid())
+  googleId     String?       @unique
+  email        String        @unique
+  passwordHash String?
+  fullName     String
+  phone        String?
+  role         String        @default("CUSTOMER") // CUSTOMER | SALES_STAFF | ADMIN
+  avatarUrl    String?
+  provider     String        @default("local") // local | google
+  isActive     Boolean       @default(true)
+  lastLogin    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  customer     Customer?
+  employee     Employee?
+  refreshTokens RefreshToken[]
+  auditLogs    AuditLog[]
+  inventoryAdjustments InventoryTransaction[]
+  statusChanges OrderStatusHistory[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  token     String    @unique
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Customer {
+  id                     String   @id @default(uuid())
+  userId                 String   @unique
+  loyaltyPoints          Int      @default(0)
+  defaultShippingAddress String?
+  createdAt              DateTime @default(now())
+
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders                 Order[]
+}
+
+model Employee {
+  id           String    @id @default(uuid())
+  userId       String    @unique
+  employeeCode String    @unique
+  department   String    @default("Store Operations")
+  hiredAt      DateTime  @default(now())
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ordersHandled Order[]
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  slug        String    @unique
+  iconUrl     String?
+  description String?
+  products    Product[]
+}
+
+model Product {
+  id               Int      @id @default(autoincrement())
+  categoryId       String
+  name             String
+  slug             String   @unique
+  brand            String
+  price            Float
+  oldPrice         Float?
+  stock            Int      @default(0)
+  image            String
+  description      String
+  rating           Float    @default(5.0)
+  reviewsCount     Int      @default(0)
+  isNew            Boolean  @default(false)
+  isHot            Boolean  @default(false)
+  isSale           Boolean  @default(false)
+  
+  // Hardware specifications
+  socket           String?
+  ramType          String?
+  powerConsumption Int      @default(0)
+  recommendedPSU   Int?
+  gpuLength        Int?
+  gpuSupport       Int?
+  formFactor       String?
+  wattage          Int?
+  storageType      String?
+
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  category         Category @relation(fields: [categoryId], references: [id])
+  orderItems       OrderItem[]
+  inventoryLogs    InventoryTransaction[]
+}
+
+model InventoryTransaction {
+  id             String   @id @default(uuid())
+  productId      Int
+  quantityChange Int
+  stockBefore    Int
+  stockAfter     Int
+  reason         String   // ONLINE_ORDER | POS_SALE | RESTOCK | CANCEL_RESTOCK | MANUAL_ADJUSTMENT
+  referenceId    String?  // orderCode or PO number
+  createdByUserId String?
+  createdAt      DateTime @default(now())
+
+  product        Product  @relation(fields: [productId], references: [id])
+  createdByUser  User?    @relation(fields: [createdByUserId], references: [id])
+}
+
+model Order {
+  id              String      @id @default(uuid())
+  orderCode       String      @unique
+  channel         String      @default("ONLINE") // ONLINE | POS
+  customerId      String?
+  employeeId      String?
+  customerName    String
+  customerPhone   String
+  customerEmail   String
+  shippingAddress String
+  city            String?
+  orderNotes      String?
+
+  subtotal        Float
+  shippingFee     Float       @default(0)
+  discountAmount  Float       @default(0)
+  totalAmount     Float
+
+  orderStatus     String      @default("PENDING_CONFIRMATION")
+  // PENDING_CONFIRMATION | CONFIRMED | PROCESSING | READY_TO_SHIP | SHIPPING | DELIVERED | COMPLETED | CANCELLED
+  paymentStatus   String      @default("UNPAID")
+  // UNPAID | PENDING | PAID | FAILED | EXPIRED | REFUNDED
+  paymentMethod   String      // COD | VIETQR | CASH | EWALLET
+
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  customer        Customer?   @relation(fields: [customerId], references: [id])
+  employee        Employee?   @relation(fields: [employeeId], references: [id])
+  items           OrderItem[]
+  payment         Payment?
+  invoice         Invoice?
+  statusHistory   OrderStatusHistory[]
+}
+
+model OrderItem {
+  id          String   @id @default(uuid())
+  orderId     String
+  productId   Int
+  productName String
+  unitPrice   Float
+  quantity    Int
+  lineTotal   Float
+
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id])
+}
+
+model OrderStatusHistory {
+  id              String   @id @default(uuid())
+  orderId         String
+  fromStatus      String?
+  toStatus        String
+  changedByUserId String?
+  reason          String?
+  createdAt       DateTime @default(now())
+
+  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedByUser   User?    @relation(fields: [changedByUserId], references: [id])
+}
+
+model Payment {
+  id               String               @id @default(uuid())
+  orderId          String               @unique
+  amount           Float
+  currency         String               @default("VND")
+  paymentMethod    String               // COD | VIETQR | CASH | EWALLET
+  status           String               @default("PENDING") // UNPAID | PENDING | PAID | FAILED | EXPIRED | REFUNDED
+  paymentReference String               @unique
+  qrPayload        String?
+  paidAt           DateTime?
+  expiresAt        DateTime?
+  createdAt        DateTime             @default(now())
+
+  order            Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  transactions     PaymentTransaction[]
+}
+
+model PaymentTransaction {
+  id              String   @id @default(uuid())
+  paymentId       String
+  transactionRef  String?
+  amount          Float
+  gatewayResponse String?
+  status          String
+  createdAt       DateTime @default(now())
+
+  payment         Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+}
+
+model Invoice {
+  id              String        @id @default(uuid())
+  invoiceNumber   String        @unique
+  orderId         String        @unique
+  customerName    String
+  customerEmail   String
+  customerPhone   String
+  customerAddress String
+  subtotal        Float
+  taxAmount       Float         @default(0)
+  discountAmount  Float         @default(0)
+  totalAmount     Float
+  paymentMethod   String
+  pdfPath         String?
+  issuedAt        DateTime      @default(now())
+
+  order           Order         @relation(fields: [orderId], references: [id])
+  items           InvoiceItem[]
+}
+
+model InvoiceItem {
+  id          String   @id @default(uuid())
+  invoiceId   String
+  itemName    String
+  unitPrice   Float
+  quantity    Int
+  lineTotal   Float
+
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  details    String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  user       User?    @relation(fields: [userId], references: [id])
+}
+
+model EmailLog {
+  id        String   @id @default(uuid())
+  recipient String
+  subject   String
+  template  String
+  status    String   // SENT | FAILED
+  error     String?
+  createdAt DateTime @default(now())
+}
+

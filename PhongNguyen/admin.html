@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bảng Quản trị Hệ thống (Admin Portal) - PCForge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="assets/images/logo.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/cart.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="css/auth.css">
+  <style>
+    :root {
+      --table-border: #cbd5e1;
+      --table-th-bg: #f8fafc;
+      --table-stripe: #f8fafc;
+      --table-hover: #eff6ff;
+    }
+    [data-theme="dark"] {
+      --table-border: #334155;
+      --table-th-bg: #1e293b;
+      --table-stripe: #172033;
+      --table-hover: #1e3a8a35;
+    }
+    .admin-nav-tabs {
+      display: flex;
+      gap: 10px;
+      margin: 20px 0;
+      border-bottom: 2px solid var(--table-border);
+      padding-bottom: 12px;
+      overflow-x: auto;
+    }
+    .admin-tab-btn {
+      padding: 9px 20px;
+      border-radius: var(--radius-md);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1.5px solid var(--table-border);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+    .admin-tab-btn.active, .admin-tab-btn:hover {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1.5px solid var(--table-border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+    .kpi-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .kpi-val {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .admin-table-container {
+      background: var(--surface);
+      border: 1.5px solid var(--table-border);
+      border-radius: var(--radius-lg);
+      overflow-x: auto;
+      padding: 18px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      border-spacing: 0;
+      font-size: 13px;
+      text-align: left;
+      border: 1.5px solid var(--table-border);
+      background: var(--surface);
+    }
+    .admin-table th {
+      background: var(--table-th-bg);
+      color: var(--text);
+      font-weight: 700;
+      padding: 12px 14px;
+      border: 1px solid var(--table-border);
+      white-space: nowrap;
+      letter-spacing: 0.2px;
+    }
+    .admin-table td {
+      padding: 11px 14px;
+      border: 1px solid var(--table-border);
+      color: var(--text);
+      vertical-align: middle;
+      background: var(--surface);
+    }
+    .admin-table tbody tr:nth-child(even) td {
+      background: var(--table-stripe);
+    }
+    .admin-table tbody tr:hover td {
+      background: var(--table-hover);
+    }
+    .admin-tab-panel {
+      display: none;
+    }
+    .admin-tab-panel.active {
+      display: block;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 4px 9px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+    .badge-paid { background: #10b98120; color: #10b981; border-color: #10b98140; }
+    .badge-unpaid { background: #f59e0b20; color: #f59e0b; border-color: #f59e0b40; }
+    .badge-pending { background: #3b82f620; color: #3b82f6; border-color: #3b82f640; }
+    .badge-completed { background: #10b98120; color: #10b981; border-color: #10b98140; }
+    .badge-cancelled { background: #ef444420; color: #ef4444; border-color: #ef444440; }
+
+    /* Access Guard Card */
+    .admin-guard-card {
+      max-width: 520px;
+      margin: 60px auto;
+      padding: 32px 28px;
+      text-align: center;
+      background: var(--surface);
+      border: 1.5px solid var(--table-border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    }
+  </style>
+</head>
+<body>
+  <div id="toast-container"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="13.4 0.4 12.9 9.1 18.7 9.1 8.2 23.6 10.8 12.9 5.3 12.9"/></svg></span>
+        <span><strong>PCForge ADMIN</strong><small>Bảng Điều Khiển Quản Trị</small></span>
+      </a>
+      <div style="display:flex;align-items:center;gap:12px">
+        <a href="pos.html" class="btn btn-outline" style="font-size:13px">🛒 Mở Trạm POS</a>
+        <a href="index.html" class="btn btn-secondary" style="font-size:13px">🌐 Về Cửa hàng Online</a>
+      </div>
+      <div class="header-actions">
+        <button class="theme-toggle-btn" id="themeToggleBtn" aria-label="Đổi theme"><span class="theme-icon">🌙</span></button>
+        <a class="icon-btn account-btn" href="auth.html" title="Tài khoản"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-main" style="padding-top:20px">
+    <div class="admin-nav-tabs">
+      <button class="admin-tab-btn active" data-tab="overview">📊 Tổng quan & KPI</button>
+      <button class="admin-tab-btn" data-tab="orders">📦 Quản lý Đơn hàng</button>
+      <button class="admin-tab-btn" data-tab="inventory">🏷️ Kho hàng & Linh kiện</button>
+      <button class="admin-tab-btn" data-tab="employees">👥 Quản lý Nhân sự</button>
+      <button class="admin-tab-btn" data-tab="audits">📜 Nhật ký Biến động kho</button>
+    </div>
+
+    <!-- Panel 1: Tổng quan -->
+    <div class="admin-tab-panel active" id="panel-overview">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-title">Tổng doanh thu thực tế</span>
+          <span class="kpi-val" id="kpiTotalRevenue" style="color:#2563eb">0 ₫</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-title">Tổng số đơn hàng</span>
+          <span class="kpi-val" id="kpiTotalOrders">0</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-title">Đơn Online / Đơn POS</span>
+          <span class="kpi-val" id="kpiChannels" style="font-size:20px">0 / 0</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-title">Cảnh báo sắp hết kho (≤ 10 cái)</span>
+          <span class="kpi-val" id="kpiLowStock" style="color:#ef4444">0</span>
+        </div>
+      </div>
+
+      <div class="admin-table-container">
+        <h3 style="margin-bottom:12px">Đơn hàng mới tiếp nhận</h3>
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Mã đơn</th>
+              <th>Khách hàng</th>
+              <th>Kênh</th>
+              <th>Tổng tiền</th>
+              <th>Thanh toán</th>
+              <th>Trạng thái đơn</th>
+              <th>Thời gian</th>
+              <th>Hóa đơn PDF</th>
+            </tr>
+          </thead>
+          <tbody id="overviewRecentOrders">
+            <tr><td colspan="8" style="text-align:center">Đang tải dữ liệu...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Panel 2: Đơn hàng -->
+    <div class="admin-tab-panel" id="panel-orders">
+      <div class="admin-table-container">
+        <div style="display:flex;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+          <input type="text" id="orderSearchInput" class="auth-input" placeholder="Tìm theo mã đơn, tên, sđt khách hàng..." style="width:300px;height:38px">
+          <div style="display:flex;gap:10px">
+            <select id="orderStatusFilter" style="height:38px;padding:0 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
+              <option value="">Tất cả trạng thái</option>
+              <option value="PENDING_CONFIRMATION">Chờ xác nhận</option>
+              <option value="CONFIRMED">Đã xác nhận</option>
+              <option value="PROCESSING">Đang chuẩn bị hàng</option>
+              <option value="SHIPPING">Đang giao hàng</option>
+              <option value="DELIVERED">Đã giao hàng</option>
+              <option value="COMPLETED">Hoàn tất</option>
+              <option value="CANCELLED">Đã hủy</option>
+            </select>
+            <select id="orderChannelFilter" style="height:38px;padding:0 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
+              <option value="">Tất cả kênh</option>
+              <option value="ONLINE">Online Store</option>
+              <option value="POS">Tại quầy (POS)</option>
+            </select>
+          </div>
+        </div>
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Mã đơn</th>
+              <th>Khách hàng</th>
+              <th>Kênh</th>
+              <th>PTTT</th>
+              <th>Tổng tiền</th>
+              <th>Thanh toán</th>
+              <th>Trạng thái đơn</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="allOrdersTableBody">
+            <tr><td colspan="8" style="text-align:center">Đang tải danh sách đơn hàng...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Panel 3: Kho hàng & Linh kiện -->
+    <div class="admin-tab-panel" id="panel-inventory">
+      <div class="admin-table-container">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <h3>Quản lý Tồn kho & Cập nhật số lượng</h3>
+          <span style="font-size:13px;color:var(--text-muted)">*Mọi thao tác thay đổi số lượng kho đều ghi nhận vào sổ nhật ký kiểm toán</span>
+        </div>
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Tên linh kiện</th>
+              <th>Danh mục</th>
+              <th>Thương hiệu</th>
+              <th>Giá bán</th>
+              <th>Tồn kho hiện tại</th>
+              <th>Trạng thái kho</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryTableBody">
+            <tr><td colspan="8" style="text-align:center">Đang tải danh mục kho...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Panel 4: Nhân sự -->
+    <div class="admin-tab-panel" id="panel-employees">
+      <div class="admin-table-container">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <h3>Danh sách Nhân sự & Phân quyền</h3>
+          <button id="btnOpenAddEmployeeModal" class="btn btn-primary" style="font-size:13px;padding:6px 14px">+ Thêm nhân viên mới</button>
+        </div>
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Mã NV</th>
+              <th>Họ và tên</th>
+              <th>Email</th>
+              <th>Số điện thoại</th>
+              <th>Bộ phận</th>
+              <th>Vai trò</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="employeesTableBody">
+            <tr><td colspan="8" style="text-align:center">Đang tải danh sách nhân sự...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Panel 5: Nhật ký Biến động kho -->
+    <div class="admin-tab-panel" id="panel-audits">
+      <div class="admin-table-container">
+        <h3 style="margin-bottom:14px">Sổ cái Biến động Tồn kho (Inventory Transactions Log)</h3>
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Tên linh kiện</th>
+              <th>Biến động</th>
+              <th>Tồn trước</th>
+              <th>Tồn sau</th>
+              <th>Lý do biến động</th>
+              <th>Người thực hiện / Mã ĐH</th>
+            </tr>
+          </thead>
+          <tbody id="auditsTableBody">
+            <tr><td colspan="7" style="text-align:center">Đang tải nhật ký...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal Điều chỉnh Tồn kho -->
+  <div class="auth-modal-backdrop" id="adjustStockModal">
+    <div class="auth-modal-content" style="max-width:400px;padding:24px">
+      <h3 style="margin-bottom:12px">Điều chỉnh số lượng kho</h3>
+      <p id="modalProductName" style="font-size:13.5px;color:var(--text-muted);margin-bottom:14px"></p>
+      <form id="adjustStockForm" style="display:flex;flex-direction:column;gap:12px">
+        <input type="hidden" id="adjustProductId">
+        <div>
+          <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Số lượng tồn kho mới:</label>
+          <input type="number" id="adjustNewStock" class="auth-input" min="0" required style="height:38px">
+        </div>
+        <div>
+          <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Lý do điều chỉnh:</label>
+          <input type="text" id="adjustReason" class="auth-input" placeholder="Nhập thêm hàng, Kiểm kê định kỳ..." required style="height:38px">
+        </div>
+        <div style="display:flex;gap:10px;margin-top:8px">
+          <button type="submit" class="btn btn-primary" style="flex:1">Lưu số lượng</button>
+          <button type="button" id="closeAdjustStockModal" class="btn btn-outline">Hủy</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Cập nhật Trạng thái đơn hàng -->
+  <div class="auth-modal-backdrop" id="orderStatusModal">
+    <div class="auth-modal-content" style="max-width:400px;padding:24px">
+      <h3 style="margin-bottom:12px">Cập nhật tiến độ đơn hàng</h3>
+      <p id="modalOrderInfo" style="font-size:13.5px;color:var(--text-muted);margin-bottom:14px"></p>
+      <form id="updateOrderStatusForm" style="display:flex;flex-direction:column;gap:12px">
+        <input type="hidden" id="statusOrderId">
+        <div>
+          <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Chuyển sang trạng thái:</label>
+          <select id="selectNewStatus" style="width:100%;height:40px;padding:0 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-weight:600">
+            <option value="CONFIRMED">CONFIRMED (Xác nhận đơn)</option>
+            <option value="PROCESSING">PROCESSING (Đang đóng gói linh kiện)</option>
+            <option value="SHIPPING">SHIPPING (Đang giao hàng)</option>
+            <option value="DELIVERED">DELIVERED (Đã giao hàng thành công)</option>
+            <option value="COMPLETED">COMPLETED (Hoàn tất giao dịch)</option>
+            <option value="CANCELLED">CANCELLED (Hủy đơn & Hoàn kho)</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Ghi chú lý do:</label>
+          <input type="text" id="statusReason" class="auth-input" placeholder="Lý do cập nhật..." style="height:38px">
+        </div>
+        <div style="display:flex;gap:10px;margin-top:8px">
+          <button type="submit" class="btn btn-primary" style="flex:1">Cập nhật ngay</button>
+          <button type="button" id="closeStatusModal" class="btn btn-outline">Đóng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Thêm Nhân viên -->
+  <div class="auth-modal-backdrop" id="addEmployeeModal">
+    <div class="auth-modal-content" style="max-width:420px;padding:24px">
+      <h3 style="margin-bottom:12px">Tạo tài khoản Nhân sự</h3>
+      <form id="addEmployeeForm" style="display:flex;flex-direction:column;gap:10px">
+        <div>
+          <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Họ và tên:</label>
+          <input type="text" id="empFullName" class="auth-input" placeholder="Nguyễn Văn A" required style="height:38px">
+        </div>
+        <div>
+          <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Email đăng nhập:</label>
+          <input type="email" id="empEmail" class="auth-input" placeholder="staff@pcforge.vn" required style="height:38px">
+        </div>
+        <div>
+          <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Mật khẩu khởi tạo:</label>
+          <input type="password" id="empPassword" class="auth-input" placeholder="Tối thiểu 6 ký tự" required style="height:38px">
+        </div>
+        <div>
+          <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Bộ phận:</label>
+          <input type="text" id="empDepartment" class="auth-input" value="Bán hàng tại quầy (POS)" style="height:38px">
+        </div>
+        <div>
+          <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Vai trò:</label>
+          <select id="empRole" style="width:100%;height:38px;padding:0 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
+            <option value="STAFF">STAFF (Nhân viên thu ngân & bán hàng)</option>
+            <option value="ADMIN">ADMIN (Quản trị viên toàn hệ thống)</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:10px">
+          <button type="submit" class="btn btn-primary" style="flex:1">Tạo tài khoản</button>
+          <button type="button" id="closeAddEmpModal" class="btn btn-outline">Hủy</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
+

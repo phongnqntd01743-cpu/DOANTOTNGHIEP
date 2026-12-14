@@ -1,0 +1,351 @@
+// =====================================================================
+// PCForge – Prisma schema ánh xạ 1:1 với ERD mới (prisma/schema.sql)
+// ---------------------------------------------------------------------
+// ⚠️ Cơ sở dữ liệu được khởi tạo từ prisma/schema.sql (chứa CHECK,
+//    TRIGGER, partial index mà Prisma không biểu diễn được).
+//    KHÔNG dùng `prisma db push` / `migrate` – dùng `npm run db:reset`.
+// =====================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------- KHÁCH HÀNG ----------------------------
+
+model Customer {
+  id                     String    @id @default(uuid())
+  email                  String    @unique(map: "sqlite_autoindex_Customer_2")
+  passwordHash           String?
+  googleId               String?   @unique(map: "sqlite_autoindex_Customer_3")
+  fullName               String
+  phone                  String?
+  avatarUrl              String?
+  defaultShippingAddress String?
+  emailVerifiedAt        DateTime?
+  isActive               Boolean   @default(true)
+  lastLoginAt            DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @default(now()) @updatedAt
+
+  sessions      CustomerSession[]
+  tokens        CustomerToken[]
+  cartItems     CartItem[]
+  reviews       ProductReview[]
+  orders        Order[]
+  statusChanges OrderStatusHistory[]
+}
+
+model CustomerSession {
+  id         String    @id @default(uuid())
+  customerId String
+  tokenHash  String    @unique(map: "sqlite_autoindex_CustomerSession_2")
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([customerId], map: "idx_CustomerSession_customerId")
+}
+
+/// type: VERIFY_EMAIL | RESET_PASSWORD
+model CustomerToken {
+  id         String    @id @default(uuid())
+  customerId String
+  type       String
+  tokenHash  String    @unique(map: "sqlite_autoindex_CustomerToken_2")
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([customerId], map: "idx_CustomerToken_customerId")
+}
+
+// ----------------------------- NHÂN VIÊN -----------------------------
+
+/// role: ADMIN | STAFF
+model Staff {
+  id                 String    @id @default(uuid())
+  employeeCode       String    @unique(map: "sqlite_autoindex_Staff_2")
+  email              String    @unique(map: "sqlite_autoindex_Staff_3")
+  passwordHash       String
+  fullName           String
+  phone              String?
+  role               String
+  mustChangePassword Boolean   @default(false)
+  isActive           Boolean   @default(true)
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @default(now()) @updatedAt
+
+  sessions              StaffSession[]
+  auditLogs             AuditLog[]
+  orders                Order[]
+  statusChanges         OrderStatusHistory[]
+  inventoryTransactions InventoryTransaction[]
+}
+
+model StaffSession {
+  id        String    @id @default(uuid())
+  staffId   String
+  tokenHash String    @unique(map: "sqlite_autoindex_StaffSession_2")
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([staffId], map: "idx_StaffSession_staffId")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  staffId    String?
+  action     String
+  entityType String
+  entityId   String?
+  details    String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  staff Staff? @relation(fields: [staffId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([entityType, entityId], map: "idx_AuditLog_entityType_entityId")
+  @@index([staffId, createdAt], map: "idx_AuditLog_staffId_createdAt")
+}
+
+// ----------------------------- SẢN PHẨM ------------------------------
+
+model Category {
+  id          String  @id @default(uuid())
+  name        String
+  slug        String  @unique(map: "sqlite_autoindex_Category_2")
+  iconUrl     String?
+  description String?
+
+  products Product[]
+}
+
+/// stock chỉ được thay đổi qua InventoryTransaction (trigger inv_apply)
+model Product {
+  id          Int      @id @default(autoincrement())
+  categoryId  String
+  name        String
+  slug        String   @unique(map: "sqlite_autoindex_Product_1")
+  brand       String
+  price       Int
+  oldPrice    Int?
+  stock       Int
+  image       String
+  description String
+  isNew       Boolean  @default(false)
+  isHot       Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  category      Category               @relation(fields: [categoryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  spec          ProductSpec?
+  cartItems     CartItem[]
+  reviews       ProductReview[]
+  orderItems    OrderItem[]
+  inventoryLogs InventoryTransaction[]
+
+  @@index([brand], map: "idx_Product_brand")
+  @@index([categoryId, isActive], map: "idx_Product_categoryId_isActive")
+}
+
+model ProductSpec {
+  productId        Int     @id
+  socket           String?
+  ramType          String?
+  formFactor       String?
+  storageType      String?
+  powerConsumption Int?
+  wattage          Int?
+  recommendedPSU   Int?
+  gpuLength        Int?
+  gpuSupport       Int?
+
+  product Product @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model CartItem {
+  customerId String
+  productId  Int
+  quantity   Int
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([customerId, productId])
+  @@index([productId], map: "idx_CartItem_productId")
+}
+
+model ProductReview {
+  id         String   @id @default(uuid())
+  productId  Int
+  customerId String
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([productId, customerId], map: "sqlite_autoindex_ProductReview_2")
+  @@index([customerId], map: "idx_ProductReview_customerId")
+}
+
+// ------------------------------ ĐƠN HÀNG -----------------------------
+
+/// channel: ONLINE | POS
+model Order {
+  id              String   @id @default(uuid())
+  orderCode       String   @unique(map: "sqlite_autoindex_Order_2")
+  channel         String
+  customerId      String?
+  staffId         String?
+  customerName    String
+  customerPhone   String?
+  customerEmail   String?
+  shippingAddress String?
+  city            String?
+  orderNotes      String?
+  subtotal        Int
+  shippingFee     Int      @default(0)
+  discountAmount  Int      @default(0)
+  totalAmount     Int
+  orderStatus     String
+  paymentStatus   String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) @updatedAt
+
+  customer              Customer?              @relation(fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  staff                 Staff?                 @relation(fields: [staffId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  items                 OrderItem[]
+  statusHistory         OrderStatusHistory[]
+  inventoryTransactions InventoryTransaction[]
+  payments              Payment[]
+  invoice               Invoice?
+
+  @@index([paymentStatus], map: "idx_Order_paymentStatus")
+  @@index([orderStatus, createdAt], map: "idx_Order_orderStatus_createdAt")
+  @@index([staffId], map: "idx_Order_staffId")
+  @@index([customerId, createdAt], map: "idx_Order_customerId_createdAt")
+}
+
+model OrderItem {
+  id          String @id @default(uuid())
+  orderId     String
+  productId   Int
+  productName String
+  unitPrice   Int
+  quantity    Int
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  product Product @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([orderId, productId], map: "sqlite_autoindex_OrderItem_2")
+  @@index([productId], map: "idx_OrderItem_productId")
+}
+
+/// actorType: CUSTOMER | STAFF | SYSTEM
+model OrderStatusHistory {
+  id                  String   @id @default(uuid())
+  orderId             String
+  fromStatus          String?
+  toStatus            String
+  actorType           String
+  changedByStaffId    String?
+  changedByCustomerId String?
+  reason              String?
+  createdAt           DateTime @default(now())
+
+  order             Order     @relation(fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  changedByStaff    Staff?    @relation(fields: [changedByStaffId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  changedByCustomer Customer? @relation(fields: [changedByCustomerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([changedByCustomerId], map: "idx_OrderStatusHistory_changedByCustomerId")
+  @@index([changedByStaffId], map: "idx_OrderStatusHistory_changedByStaffId")
+  @@index([orderId, createdAt], map: "idx_OrderStatusHistory_orderId_createdAt")
+}
+
+/// type: IMPORT | SALE | RETURN | ADJUST
+model InventoryTransaction {
+  id               String   @id @default(uuid())
+  productId        Int
+  orderId          String?
+  createdByStaffId String?
+  type             String
+  quantityChange   Int
+  stockAfter       Int
+  reason           String?
+  createdAt        DateTime @default(now())
+
+  product        Product @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  order          Order?  @relation(fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdByStaff Staff?  @relation(fields: [createdByStaffId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([createdByStaffId], map: "idx_InventoryTransaction_createdByStaffId")
+  @@index([orderId], map: "idx_InventoryTransaction_orderId")
+  @@index([productId, createdAt], map: "idx_InventoryTransaction_productId_createdAt")
+}
+
+// ------------------------ THANH TOÁN & HÓA ĐƠN -----------------------
+
+/// paymentMethod: COD | VIETQR | CASH | EWALLET ; status: PENDING | PAID | FAILED | EXPIRED | REFUNDED
+model Payment {
+  id               String    @id @default(uuid())
+  orderId          String
+  paymentMethod    String
+  amount           Int
+  status           String
+  paymentReference String    @unique(map: "sqlite_autoindex_Payment_2")
+  qrPayload        String?
+  paidAt           DateTime?
+  expiresAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  order        Order                @relation(fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  transactions PaymentTransaction[]
+
+  @@index([orderId], map: "idx_Payment_orderId")
+}
+
+model PaymentTransaction {
+  id              String   @id @default(uuid())
+  paymentId       String
+  transactionRef  String?  @unique(map: "sqlite_autoindex_PaymentTransaction_2")
+  amount          Int
+  status          String
+  gatewayResponse String?
+  createdAt       DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([paymentId], map: "idx_PaymentTransaction_paymentId")
+}
+
+model Invoice {
+  id            String   @id @default(uuid())
+  invoiceNumber String   @unique(map: "sqlite_autoindex_Invoice_2")
+  orderId       String   @unique(map: "sqlite_autoindex_Invoice_3")
+  buyerName     String
+  buyerAddress  String?
+  buyerTaxCode  String?
+  taxAmount     Int      @default(0)
+  totalAmount   Int
+  pdfPath       String?
+  issuedAt      DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
